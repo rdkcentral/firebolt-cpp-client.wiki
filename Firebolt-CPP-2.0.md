@@ -8,30 +8,370 @@ While this separation originally provided clear ownership boundaries between API
 
 As adoption of Firebolt native applications expands across RDK platforms, a reassessment of repository boundaries and responsibilities is necessary to improve maintainability, enable architectural evolution, and reduce long-term operational overhead.
 
+## Overview
+
+Firebolt CPP 2.0 defines the proposed refactoring of the Firebolt native C++ client ecosystem.
+
+The goal is to separate responsibilities across three primary layers:
+
+- Firebolt Model
+- Firebolt Transport
+- Firebolt Client
+
+This structure reduces coupling between generated API models, runtime client behavior, and transport implementation details.
+
 ## Goals
 
-The proposed architecture separates Firebolt responsibilities into three distinct layers: Model, Transport, and Client. Each layer has a well-defined ownership boundary, reducing coupling and enabling independent evolution of data contracts, runtime behavior, and communication infrastructure.
+- Clarify ownership between client, model, and transport layers
+- Remove dependency on a globally shared singleton model
+- Enable explicit transport ownership
+- Support custom transport implementations
+- Improve scalability and testability
+- Preserve strong typing for generated Firebolt APIs
+- Support public and private API surfaces
 
->The Model layer defines what data looks like, the Transport layer defines how messages move, and the Firebolt Client layer binds the two together by managing request correlation, callback dispatch, and runtime execution. This separation creates a transport-agnostic, scalable, and extensible Firebolt programming model while maintaining strong type safety and minimizing framework overhead.
+# Background and Current Architecture
+
+## Background
+
+The Firebolt native application ecosystem currently relies on two independent repositories:
+
+- Firebolt C++ Client
+- Firebolt C++ Transport
+
+The Firebolt C++ Client provides generated Firebolt APIs, type definitions, serialization, deserialization, and application-facing interfaces.
+
+The Firebolt C++ Transport provides the communication layer responsible for JSON-RPC over WebSocket connectivity to the Firebolt runtime.
+
+## Current Responsibility Split
+
+### Firebolt C++ Client
+
+- Firebolt API interface definitions
+- Generated type definitions
+- Serialization and deserialization logic
+- Public SDK interfaces
+- Application-facing API surface
+- Consumption of transport helpers
+
+### Firebolt C++ Transport
+
+- WebSocket connectivity
+- JSON-RPC request generation
+- JSON-RPC response processing
+- Request/response correlation
+- Callback registration and dispatch
+- Notification mapping and delivery
+- Future and promise handling
+- Timeout management
+- Watchdog thread management
+- Client helper implementations consumed by the C++ Client library
+
+## Current Model
+
+The existing model relies on a globally shared Firebolt instance that manages transport connectivity. Generated interfaces are implicitly bound to a single transport context.
+
+## Limitations
+
+- Blurred ownership between client and transport repositories
+- Tight coupling between generated APIs and transport implementation
+- Limited flexibility for multiple Firebolt connections
+- Limited support for custom transport implementations
+- Harder testability due to global singleton dependency
+
+## Related Pages
+
+- [[Architectural Challenges]]
+- [[Watchdog Cleanup Improvements]]
+
+# Architecture Vision
+
+## Vision
+
+Firebolt CPP 2.0 separates Firebolt responsibilities into three distinct layers:
+
+- The **Model** layer defines what Firebolt data looks like.
+- The **Transport** layer defines how messages move.
+- The **Client** layer binds models and transport together by managing runtime execution.
+
+This separation creates a transport-agnostic, scalable, and extensible Firebolt programming model while maintaining strong type safety and minimizing framework overhead.
 
 ## Design Principles
 
-## Layered Architecture
+### Explicit Ownership
 
-## Firebolt Model Layer
+Applications construct and own a `FireboltClient` instance. This replaces implicit access through a global singleton.
 
-## Firebolt Transport Layer
+### Transport Abstraction
 
-## Firebolt Client Layer
+The client depends on `IFireboltTransport`, allowing the default Firebolt transport or a custom application-provided transport to be used.
 
-## Request Lifecycle
+### Strongly Typed Models
 
-## Async API Design
+Generated Firebolt request, response, event, primitive, enum, and object models share a common model contract.
 
-### Future-Based APIs
+### Compile-Time Model Behavior
 
-### Callback-Based APIs
+Generated models use CRTP-based compile-time polymorphism to avoid unnecessary virtual interface overhead.
 
-## Migration Strategy
+### Runtime Transport Flexibility
 
-## Expected Benefits
+Transport implementations use runtime polymorphism because transport selection is application-defined and may vary at runtime.
+
+## Strategic Outcome
+
+Firebolt CPP 2.0 gives applications a clearer and more flexible integration model while preserving generated API usability and type-safe Firebolt data access.
+
+# Layered Architecture
+
+## Overview
+
+Firebolt CPP 2.0 is organized around three primary layers:
+
+```text
++------------------------------------------------------+
+|                  Firebolt Interfaces                 |
+|     Public Headers            Private Headers        |
++------------------------+-----------------------------+
+                         |
+                         v
++------------------------------------------------------+
+|                    Firebolt Client                   |
+|  - Interface Access                                   |
+|  - Request Correlation                                |
+|  - Callback Dispatch                                  |
+|  - Event Dispatch                                     |
+|  - Uses IFireboltTransport                            |
++------------------------------------------------------+
+                         |
+                         v
++------------------------------------------------------+
+|              Transport Implementation                |
+|  - Firebolt Default Transport                         |
+|  - Custom User Transport                              |
++------------------------------------------------------+
+                         |
+                         v
++------------------------------------------------------+
+|                     App Gateway                      |
++------------------------------------------------------+
+
+```
+
+## Layer Responsibilities
+### Firebolt Model
+
+Defines generated Firebolt data contracts and conversion behavior.
+
+### Firebolt Transport
+
+Defines the transport contract and provides communication abstraction.
+
+### Firebolt Client
+
+Binds generated interfaces and models to a specific transport context.
+
+### Header and Library Split
+#### Header-Only
+Public headers
+Private headers
+Firebolt models
+
+#### Compiled Libraries
+libfirebolt-client.so
+libfirebolt-transport-default.so
+
+# Firebolt Model
+
+## Overview
+
+The Firebolt Model layer defines the generated data model used by Firebolt requests, responses, events, primitive values, enums, and object types.
+
+All generated Firebolt models inherit from a common CRTP-based model contract.
+
+The Model layer is responsible for defining what data looks like while remaining completely independent of transport, runtime connectivity, and request processing concerns.
+
+## Design Goals
+
+- Strongly typed generated models
+- Shared serialization and deserialization behavior
+- Minimal generated code
+- Compile-time validation
+- No runtime virtual interface overhead
+- Transport-independent data contracts
+
+## Why CRTP
+
+CRTP (Curiously Recurring Template Pattern) is a natural fit because all Firebolt models are generated from specifications and their concrete types are known at compile time.
+
+Unlike transport implementations, which must support runtime substitution, generated Firebolt request, response, and event objects do not require runtime polymorphism.
+
+This allows the framework to:
+
+- Reuse serialization logic across all generated models
+- Eliminate virtual method overhead
+- Improve type safety
+- Reduce generated code duplication
+- Simplify model generation
+
+## Model Hierarchy
+
+Firebolt models are organized into three primary categories:
+
+
+```text
+                                    FireboltModel<T>
+                                           │
+        ┌──────────────────────────────────┼──────────────────────────────────┐
+        │                                  │                                  │
+        ▼                                  ▼                                  ▼
+
++----------------------+      +----------------------+      +----------------------+
+| FireboltPrimitive<T> |      | FireboltEnumModel<T> |      | Generated Objects    |
++----------------------+      +----------------------+      | FireboltModel<T>     |
+        │                            │                      +----------------------+
+        │                            │                                  │
+        ▼                            ▼                                  ▼
+
+  FireboltVoid              LifecycleState                     DeviceInfo
+
+  FireboltString            IfaType                            Ifa
+
+  FireboltBoolean                                              ActionIntentRequest
+
+  FireboltInteger
+
+  FireboltFloat
+
+  UUID
+
+  IntentId
+```
+
+
+## Core Framework Types
+
+The Firebolt Model framework is built upon four foundational types that provide serialization, deserialization, and type-safe model conversion across all generated Firebolt APIs.
+
+### FireboltObject
+
+`FireboltObject` serves as the generic runtime representation of Firebolt data.
+
+All generated models ultimately serialize into and deserialize from a `FireboltObject` instance.
+
+This allows the framework to hide its internal JSON representation while exposing a simple and type-safe API to generated models.
+
+```cpp
+class FireboltObject
+{
+public:
+    FireboltObject();
+
+    template<typename T>
+    void set(const std::string& name,
+             const T& value);
+
+    template<typename T>
+    T get(const std::string& name) const;
+
+    std::string toString() const;
+    void fromString(const std::string& payload);
+};
+```
+
+Responsibilities:
+
+- Dynamic object storage
+- String serialization
+- String deserialization
+- Model interoperability
+- Internal JSON abstraction
+
+---
+
+### FireboltModel<T>
+
+`FireboltModel<T>` is the core CRTP contract used by all generated Firebolt models.
+
+It provides shared serialization and deserialization behavior while delegating model-specific field mappings back to the generated type.
+
+```cpp
+template<typename T>
+class FireboltModel
+{
+public:
+    std::string toString() const;
+    void fromString(const std::string& payload);
+
+    FireboltObject toObject() const;
+    void fromObject(const FireboltObject& object);
+};
+```
+
+Responsibilities:
+
+- Model serialization
+- Model deserialization
+- Object conversion
+- String conversion
+- Common model infrastructure
+
+---
+
+### FireboltPrimitive<T>
+
+`FireboltPrimitive<T>` provides a lightweight wrapper around primitive C++ types.
+
+Primitive Firebolt types inherit all conversion behavior automatically.
+
+```cpp
+template<typename T>
+class FireboltPrimitive
+    : public FireboltModel<FireboltPrimitive<T>>
+{
+public:
+    FireboltPrimitive() = default;
+    explicit FireboltPrimitive(const T& value);
+
+private:
+    T value;
+};
+```
+
+Responsibilities:
+
+- Primitive serialization
+- Primitive deserialization
+- Type safety
+- Conversion reuse
+
+---
+
+### FireboltEnumModel<T>
+
+`FireboltEnumModel<T>` provides a reusable framework for generated Firebolt enumerations.
+
+The framework supplies serialization and conversion behavior while generated types provide enum definitions and string mappings.
+
+```cpp
+template<typename T>
+class FireboltEnumModel
+    : public FireboltModel<T>
+{
+public:
+    std::string toString() const;
+    static T fromString(
+        const std::string& value);
+};
+```
+
+Responsibilities:
+
+- Enum serialization
+- Enum deserialization
+- Enum/string mapping
+- Conversion reuse
+
+---
+
+
