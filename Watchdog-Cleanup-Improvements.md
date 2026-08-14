@@ -174,4 +174,4 @@ This proposal improves disconnect responsiveness but does not reduce the overall
 
 The Gateway is still responsible for maintaining Promise/Future state, request correlation, timeout tracking, and watchdog processing for every in-flight operation.
 
-These broader concerns are addressed in [[Firebolt C++ 2.0]], where timeout handling and request lifecycle management can potentially be simplified through asynchronous APIs.
+These broader concerns are addressed in [[Firebolt CPP 2.0]], where timeout handling and request lifecycle management can potentially be simplified through asynchronous APIs.
