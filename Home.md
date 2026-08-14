@@ -22,5 +22,5 @@ This section documents the current implementation of the Firebolt C++ Client Lib
 
 ### Improvements
 - [[Watchdog Cleanup Improvements]]
-- [[Firebolt C++ 2.0]]
+- [[Firebolt CPP 2.0]]
 
