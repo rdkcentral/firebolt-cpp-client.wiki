@@ -22,10 +22,5 @@ This section documents the current implementation of the Firebolt C++ Client Lib
 
 ### Improvements
 - [[Watchdog Cleanup Improvements]]
-- [[Async Client Design Options]]
+- [[Firebolt C++ 2.0]]
 
-### Repository Modernization
-- [[Repository Consolidation Strategy]]
-
-### Validation
-- [[Testing Strategy]]
