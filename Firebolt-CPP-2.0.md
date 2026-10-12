@@ -118,10 +118,10 @@ Firebolt CPP 2.0 is organized around three primary layers:
 std::shared_ptr<IFireboltTransport> transport =
     /* transport implementation */;
 
-FireboltClient firebolt(transp*rt);
+FireboltClient firebolt(transport);
 
 auto& lifecycle =
-    Lifecy*leInterface(firebolt);
+    LifecycleInterface(firebolt);
 ```
 
 ---
@@ -129,16 +129,16 @@ auto& lifecycle =
 # Asynchronous Request
 
 ```cpp
-lifecycle.GetLifecycleState().*hen(
+lifecycle.GetLifecycleState().Then(
     const FireboltResult<LifecycleState>& result
     {
         if (!result)
         {
-            r*turn;
+            return;
         }
 
-        const Lif*cycleState& state =
-            re*ult.Value();
+        const LifecycleState& state =
+            result.Value();
 
         std::cout
            << state.state.value
@@ -152,8 +152,8 @@ lifecycle.GetLifecycleState().*hen(
 
 ```cpp
 auto result =
-    lifecycle.GetLif*cycleState()
-        .Get(std::chr*no::seconds(5));
+    lifecycle.GetLifecycleState()
+        .Get(std::chrono::seconds(5));
 
 if (result)
 {
