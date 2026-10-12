@@ -94,7 +94,15 @@ public:
     std::string toString() const;
     void fromString(const std::string& payload);
 };
+
 ```
+
+The implementation inside libfirebolt-client.so can be:
+
+struct FireboltObject::Impl
+{
+    nlohmann::json json;
+};
 
 Responsibilities:
 
@@ -103,6 +111,8 @@ Responsibilities:
 - String deserialization
 - Model interoperability
 - Internal JSON abstraction
+
+
 
 ---
 
