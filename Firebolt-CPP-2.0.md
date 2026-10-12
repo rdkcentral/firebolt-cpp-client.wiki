@@ -108,6 +108,89 @@ Firebolt CPP 2.0 is organized around three primary layers:
 
 ```
 
+## Example Code
+
+### Initialization
+
+```cpp
+#include <firebolt/lifecycle.h>
+
+std::shared_ptr<IFireboltTransport> transport =
+    /* transport implementation */;
+
+FireboltClient firebolt(transp*rt);
+
+auto& lifecycle =
+    Lifecy*leInterface(firebolt);
+```
+
+---
+
+# Asynchronous Request
+
+```cpp
+lifecycle.GetLifecycleState().*hen(
+    const FireboltResult<LifecycleState>& result
+    {
+        if (!result)
+        {
+            r*turn;
+        }
+
+        const Lif*cycleState& state =
+            re*ult.Value();
+
+        std::cout
+           << state.state.value
+           << std::endl;
+    });
+```
+
+---
+
+## Synchronous Request
+
+```cpp
+auto result =
+    lifecycle.GetLif*cycleState()
+        .Get(std::chr*no::seconds(5));
+
+if (result)
+{
+  const LifecycleState& state =
+       result.Value();
+
+    std::cout
+        << state.state.value
+        << std::endl;
+}
+```
+
+---
+
+## Event Subscription
+
+```cpp
+auto subscription =
+    lifecycle.OnStateChanged(
+        const LifecycleState& state
+        {
+            std::cout
+                << state.state.value
+                << std::endl;
+        });
+```
+
+---
+
+## Unsubscribe
+```cpp
+subscription.Unsubscribe()
+```
+
+---
+
+
 ## Layer Responsibilities
 ### Firebolt Model
 
